@@ -1,0 +1,32 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>PixelDash</RootNamespace>
+    <!-- a LibraryImport (Win32 hívások) forrásgenerátorához kell -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- soros port -->
+    <PackageReference Include="System.IO.Ports" Version="10.0.*" />
+    <!-- GIF kódolás + PNG előnézet -->
+    <!-- 3.1-en maradunk: a 3.2+ Release buildhez licenckulcsot kér. Az ismert sebezhetőségekre
+         (NU1902/NU1903) figyelmeztetés csak ennél a csomagnál kikapcsolva; itt csak saját
+         generálású képeket kódolunk, külső képfájlt nem olvasunk be. -->
+    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.*" NoWarn="NU1902;NU1903" />
+    
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Steam Machine LED-sáv PawnIO modul (namazso/PawnIO.Modules 0.2.12, LGPL-2.1) -->
+    <None Include="LedsValve.bin" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="LedsValve.COPYING.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

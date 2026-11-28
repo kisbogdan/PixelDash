@@ -1,0 +1,6 @@
+bin/
+obj/
+.vs/
+*.user
+# a --preview kimenete
+/preview.png
