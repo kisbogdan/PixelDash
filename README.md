@@ -1,8 +1,6 @@
 # PixelDash
 
-Windows-os tálca-alkalmazás, amely rendszer-dashboardot rajzol a **JSAUX Pixel Matrix (PM0105)** 64×54-es LED faceplate-re, és vezérli a **Valve Steam Machine** elülső LED-sávját – OpenRGB nélkül.
-
-*A Windows tray app that turns the JSAUX Pixel Matrix (PM0105) faceplate into a live system dashboard and drives the Valve Steam Machine's front LED bar without OpenRGB.*
+A Windows tray app that turns the **JSAUX Pixel Matrix (PM0105)** 64×54 LED faceplate into a live system dashboard, and drives the **Valve Steam Machine** front LED bar without OpenRGB.
 
 <p>
   <img src="docs/dashboard.png" width="384" alt="Dashboard">
@@ -10,89 +8,90 @@ Windows-os tálca-alkalmazás, amely rendszer-dashboardot rajzol a **JSAUX Pixel
   <img src="docs/snake.png" width="384" alt="Snake">
 </p>
 
-## Funkciók
+## Features
 
-- **Dashboard** a panelen: felül óra (vagy dátum, vagy egy mért érték), alatta 4 sor sávval és értékkel. Mind az 5 sor tartalma választható a tray menüből:
-  - CPU / RAM / GPU terhelés
-  - CPU és GPU hőmérséklet
-  - CPU fogyasztás
-  - lemez telítettség (C:)
-  - hálózat: letöltés és feltöltés
-- **Snake** játék a panelen. Egy előnézeti ablakból irányítható (nyilak/WASD, P: szünet, Space: új játék, Esc: vissza).
-- **Steam Machine LED-sáv** (17 LED) a PawnIO driveren keresztül:
-  - GPU hőfok (színátmenet 30→90 °C, a sáv a hőfokkal arányosan telik)
-  - szivárvány
-  - pásztázó fény a hőfok színével
-  - kikapcsolva
-- **Előnézet ablak**, amely élőben mutatja, mi van a panelen.
-- **Fényerő** a menüből.
-- **Alvás / kikapcsolt kijelző:** a panel letörlődik és kikapcsol, ébredéskor visszajön. Kilépéskor is mindent letöröl.
-- **Automatikus indítás** bejelentkezéskor, Feladatütemezővel, rendszergazdai joggal (UAC-kérdés nélkül).
-- A beállításokat megjegyzi: sorok, fényerő, LED-effekt.
+- **Dashboard** on the panel: a top row and 4 rows below it, each row with a bar and a value. All 5 rows can be chosen from the tray menu:
+  - top row: clock, clock with seconds, date, date and clock, or any measured value
+  - CPU / RAM / GPU load
+  - CPU and GPU temperature
+  - CPU power
+  - disk usage (C:)
+  - network download and upload
+- **Snake** game on the panel. You steer it from a preview window: arrows/WASD to steer, P to pause, Space for a new game, Esc to go back to the dashboard.
+- **Steam Machine LED bar** (17 LEDs) through the PawnIO driver:
+  - GPU temperature (color gradient from 30 to 90 °C, the bar fills up with the temperature)
+  - rainbow
+  - a scanner light in the temperature color
+  - off
+- **Preview window** that shows live what is on the panel.
+- **Brightness** from the menu.
+- **Sleep / display off:** the panel is cleared and powered off, and comes back on resume. Everything is also cleared on exit.
+- **Start with Windows** at logon, through Task Scheduler, with administrator rights and no UAC prompt.
+- Your choices are saved: rows, brightness, LED effect.
 
-## Követelmények
+## Requirements
 
-- Windows 10/11, [.NET 10 SDK](https://dotnet.microsoft.com/)
-- JSAUX Pixel Matrix panel (USB soros port, CH340; a portot automatikusan megtalálja)
-- A LED-sávhoz és a CPU hőmérséklet/fogyasztás olvasásához:
-  - a [PawnIO](https://pawnio.eu/) driver
-  - rendszergazdai futtatás (az automatikus indítás így indít)
-  - az OpenRGB ne fusson közben
+- Windows 10/11 and the [.NET 10 SDK](https://dotnet.microsoft.com/)
+- A JSAUX Pixel Matrix panel (USB serial, CH340). The port is found automatically.
+- For the LED bar and for CPU temperature and power:
+  - the [PawnIO](https://pawnio.eu/) driver
+  - running as administrator (Start with Windows does this)
+  - OpenRGB must not be running at the same time
 
-## Fordítás és indítás
+## Build and run
 
 ```powershell
 dotnet build
 dotnet run
 ```
 
-Az app a tálca értesítési területén jelenik meg. Minden a jobb klikkes menüből érhető el.
+The app shows up in the notification area of the taskbar. Everything is in the right-click menu.
 
-### Parancssori kapcsolók
+### Command-line options
 
-| Kapcsoló | Leírás |
+| Option | Description |
 |---|---|
-| `--port COM5` | kézi port (alapból automatikus keresés VID/PID alapján) |
-| `--brightness <0-255>` | panel fényerő (alapból a mentett érték) |
-| `--interval <mp>` | dashboard frissítési időköz (alapból 1) |
-| `--snakes` | Snake módban indul |
-| `--no-gpu` | LibreHardwareMonitor nélkül (nincs GPU/hőmérséklet adat) |
-| `--no-ledbar` | a LED-sáv kikapcsolva indul |
-| `--preview` | panel nélkül `preview.png`-be rajzol (`--snakes`-szel a játékot) |
-| `--selftest` | CRC-k és keretezés ellenőrzése |
+| `--port COM5` | set the port manually (by default it is found by VID/PID) |
+| `--brightness <0-255>` | panel brightness (by default the saved value) |
+| `--interval <sec>` | dashboard refresh interval (default 1) |
+| `--snakes` | start in Snake mode |
+| `--no-gpu` | run without LibreHardwareMonitor (no GPU or temperature data) |
+| `--no-ledbar` | start with the LED bar off |
+| `--preview` | render to `preview.png` without a panel (with `--snakes`, the game) |
+| `--selftest` | check the CRCs and the framing |
 
-### Fájlok
+### Files
 
-- Beállítások: `%LOCALAPPDATA%\PixelDash\settings.json`
-- Napló: `%LOCALAPPDATA%\PixelDash\pixeldash.log`. Rendszergazdai indításkor ide kerül az elérhető szenzorok listája is.
+- Settings: `%LOCALAPPDATA%\PixelDash\settings.json`
+- Log: `%LOCALAPPDATA%\PixelDash\pixeldash.log`. When started as administrator, the list of available sensors is written here too.
 
-## Felépítés
+## Code layout
 
-| Fájl | Tartalom |
+| File | Contents |
 |---|---|
-| `DyPanel.cs` | a Pixel Matrix soros protokollja („DY” keretek, CRC-16/KERMIT, GIF-feltöltés) |
-| `Dashboard.cs` | képpuffer, 3×5-ös pixelfont, a dashboard sorai és kirajzolása |
-| `Metrics.cs` | rendszeradatok (Win32 + LibreHardwareMonitor) |
-| `Snake.cs` | a játék logikája |
-| `Worker.cs` | háttérszál: panel-kapcsolat, rajzolás, újracsatlakozás, alvás |
-| `SteamLedBar.cs` | LED-sáv a PawnIO + `LedsValve.bin` modulon át, effektek |
-| `TrayApp.cs` | tray ikon, menü, előnézet ablak |
-| `PowerWatcher.cs` | kijelző ki/be és alvás/ébredés figyelése (energiaellátási callbackek) |
-| `Autostart.cs` | Feladatütemező-feladat az automatikus indításhoz |
-| `Settings.cs`, `Log.cs` | beállítások, napló |
+| `DyPanel.cs` | the Pixel Matrix serial protocol ("DY" frames, CRC-16/KERMIT, GIF upload) |
+| `Dashboard.cs` | frame buffer, 3×5 pixel font, dashboard rows and rendering |
+| `Metrics.cs` | system data (Win32 + LibreHardwareMonitor) |
+| `Snake.cs` | game logic |
+| `Worker.cs` | background thread: panel connection, rendering, reconnecting, sleep |
+| `SteamLedBar.cs` | LED bar through PawnIO and the `LedsValve.bin` module, effects |
+| `TrayApp.cs` | tray icon, menu, preview window |
+| `PowerWatcher.cs` | watches display on/off and sleep/resume (power notification callbacks) |
+| `Autostart.cs` | Task Scheduler task for Start with Windows |
+| `Settings.cs`, `Log.cs` | settings, log |
 
-## Ismert korlátok
+## Known limitations
 
-- **Ventilátor-fordulatszám:** a Steam Machine rendszerventilátorát az EC kezeli. Az ACPI `FANR` metódus a 0x7B0/0x7B1 I/O portról olvassa. Ehhez jelenleg nincs olyan aláírt PawnIO-modul, amely engedné ezeket a portokat, ezért nem választható.
-- **GPU fogyasztás:** a Steam Machine GPU-ja nem ad fogyasztásadatot, ezért csak a CPU fogyasztása jelenik meg.
-- A panel GIF-feltöltéssel frissül, ezért a nagyon gyors animációk korlátozottak.
+- **Fan speed:** the Steam Machine system fan is handled by the EC. The ACPI `FANR` method reads it from I/O ports 0x7B0/0x7B1. No signed PawnIO module currently allows those ports, so fan speed cannot be shown.
+- **GPU power:** the Steam Machine GPU does not report power, so only CPU power is shown.
+- The panel is updated by uploading a GIF, which limits very fast animations.
 
-## Köszönet és licencek
+## Credits and licenses
 
-- A panel protokolljának leírása: a JSAUX-PIXEL projekt `docs/protocols/usb-serial-connection.md` dokumentuma.
-- A LED-sáv vezérlési sorrendje az [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) `ValveSteamMachineController`-e alapján készült.
-- `LedsValve.bin`: a [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules) 0.2.12-es kiadásából, változtatás nélkül. Licence LGPL-2.1, lásd `LedsValve.COPYING.txt`; forrása `LedsValve.p` a fenti repóban.
-- Felhasznált csomagok:
+- Panel protocol description: `docs/protocols/usb-serial-connection.md` in the JSAUX-PIXEL project.
+- The LED bar control sequence is based on the `ValveSteamMachineController` in [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB).
+- `LedsValve.bin`: from release 0.2.12 of [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules), unmodified. It is licensed under LGPL-2.1, see `LedsValve.COPYING.txt`; its source is `LedsValve.p` in that repository.
+- Packages used:
   - [SixLabors.ImageSharp](https://github.com/SixLabors/ImageSharp) 3.1 (GIF/PNG)
   - [LibreHardwareMonitorLib](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)
   - System.IO.Ports
