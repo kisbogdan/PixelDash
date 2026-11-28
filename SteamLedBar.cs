@@ -57,23 +57,23 @@ public sealed unsafe class SteamLedBar : IDisposable
     /// <summary>Megnyitja a sávot; hiba esetén kivételt dob, olvasható üzenettel.</summary>
     public static SteamLedBar Open()
     {
-        if (!IsSteamMachine()) throw new InvalidOperationException("ez nem Steam Machine");
-        if (!IsAdmin) throw new UnauthorizedAccessException("rendszergazdai jog kell");
+        if (!IsSteamMachine()) throw new InvalidOperationException("not a Steam Machine");
+        if (!IsAdmin) throw new UnauthorizedAccessException("administrator rights required");
 
         var module = ModulePaths.FirstOrDefault(File.Exists)
-            ?? throw new FileNotFoundException("nem találom a LedsValve.bin-t");
+            ?? throw new FileNotFoundException("LedsValve.bin not found");
 
         nint lib = 0;
         foreach (var p in PawnIoLibPaths)
             if (NativeLibrary.TryLoad(p, out lib)) break;
-        if (lib == 0) throw new DllNotFoundException("nincs telepítve a PawnIO (pawnio.eu)");
+        if (lib == 0) throw new DllNotFoundException("PawnIO is not installed (pawnio.eu)");
 
         var open = (delegate* unmanaged[Stdcall]<nint*, int>)NativeLibrary.GetExport(lib, "pawnio_open");
         var load = (delegate* unmanaged[Stdcall]<nint, byte*, nuint, int>)NativeLibrary.GetExport(lib, "pawnio_load");
 
         nint handle;
         int hr = open(&handle);
-        if (hr < 0) throw new IOException($"a PawnIO nem nyitható meg (0x{hr:X8})");
+        if (hr < 0) throw new IOException($"cannot open PawnIO (0x{hr:X8})");
 
         var blob = File.ReadAllBytes(module);
         fixed (byte* b = blob) hr = load(handle, b, (nuint)blob.Length);
@@ -82,7 +82,7 @@ public sealed unsafe class SteamLedBar : IDisposable
         if (hr < 0)
         {
             bar.Dispose();
-            throw new IOException($"a LedsValve.bin nem tölthető be (0x{hr:X8})");
+            throw new IOException($"cannot load LedsValve.bin (0x{hr:X8})");
         }
 
         bar.Exec("ioctl_init");
@@ -102,7 +102,7 @@ public sealed unsafe class SteamLedBar : IDisposable
         fixed (byte* n = nameBytes)
         fixed (ulong* inp = args.Length > 0 ? args : [0])
             hr = _execute(_handle, n, inp, (nuint)args.Length, &dummy, 0, &returned);
-        if (hr < 0) throw new IOException($"{name} hiba (0x{hr:X8})");
+        if (hr < 0) throw new IOException($"{name} failed (0x{hr:X8})");
     }
 
     public void SetBrightness(int level) => Exec("ioctl_set_brightness_scale", (ulong)Math.Clamp(level, 0, 255));
@@ -166,7 +166,7 @@ public sealed class LedBarWorker : IDisposable
     volatile LedEffect _effect;
     volatile bool _sleepRequested;
     readonly ManualResetEventSlim _asleep = new(false);
-    string _status = "LED sáv: indulás…";
+    string _status = "LED bar: starting…";
 
     public event Action<string>? StatusChanged;
     public string Status => _status;
@@ -213,7 +213,7 @@ public sealed class LedBarWorker : IDisposable
         var ct = _cts.Token;
         if (!SteamLedBar.IsSteamMachine())
         {
-            SetStatus("LED sáv: nem Steam Machine");
+            SetStatus("LED bar: not a Steam Machine");
             return;
         }
 
@@ -233,7 +233,7 @@ public sealed class LedBarWorker : IDisposable
                 {
                     try { if (bar is not null && shownOn) bar.SetEnabled(false); } catch { }
                     shownOn = false; // ébredéskor újra bekapcsoljuk és minden LED-et újraküldünk
-                    SetStatus("LED sáv: alvó mód");
+                    SetStatus("LED bar: sleeping");
                     _asleep.Set();
                     WaitHandle.WaitAny([_wake, ct.WaitHandle]);
                     continue;
@@ -255,12 +255,12 @@ public sealed class LedBarWorker : IDisposable
                     {
                         if (bar is not null && shownOn) bar.SetEnabled(false);
                         shownOn = false;
-                        SetStatus("LED sáv: kikapcsolva");
+                        SetStatus("LED bar: off");
                     }
                     else if (openRgb)
                     {
                         // ne vesszünk össze vele a sávon
-                        SetStatus("LED sáv: az OpenRGB kezeli (fut)");
+                        SetStatus("LED bar: controlled by OpenRGB (running)");
                         shownOn = false;
                         wait = 5000;
                     }
@@ -285,22 +285,22 @@ public sealed class LedBarWorker : IDisposable
                             nextTemp = sw.ElapsedMilliseconds + 1000;
                         }
 
-                        string tempText = temp is double tt ? $"GPU {tt:0} °C" : "nincs GPU hőmérséklet";
+                        string tempText = temp is double tt ? $"GPU {tt:0} °C" : "no GPU temperature";
                         switch (effect)
                         {
                             case LedEffect.Thermal:
                                 if (temp is double t) Fill(colors, t);
-                                SetStatus($"LED sáv: {tempText}");
+                                SetStatus($"LED bar: {tempText}");
                                 wait = (int)Math.Clamp(nextTemp - sw.ElapsedMilliseconds, 1, 1000);
                                 break;
                             case LedEffect.Rainbow:
                                 Rainbow(colors, now);
-                                SetStatus("LED sáv: szivárvány");
+                                SetStatus("LED bar: rainbow");
                                 wait = AnimFrameMs;
                                 break;
                             case LedEffect.Scanner:
                                 Scanner(colors, now, temp is double ts ? ColorAt(ts) : Stops[^1].C);
-                                SetStatus($"LED sáv: pásztázó, {tempText}");
+                                SetStatus($"LED bar: scanner, {tempText}");
                                 wait = AnimFrameMs;
                                 break;
                         }
@@ -309,7 +309,7 @@ public sealed class LedBarWorker : IDisposable
                 }
                 catch (Exception ex)
                 {
-                    SetStatus("LED sáv: " + ex.Message);
+                    SetStatus("LED bar: " + ex.Message);
                     bar?.Dispose();
                     bar = null;
                     shownOn = false;

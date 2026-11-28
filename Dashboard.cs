@@ -144,25 +144,25 @@ public static class DashMetrics
     /// <summary>Menüben megjelenő név.</summary>
     public static string MenuName(DashMetric m) => m switch
     {
-        DashMetric.Cpu => "CPU terhelés",
-        DashMetric.Ram => "RAM használat",
-        DashMetric.Gpu => "GPU terhelés",
-        DashMetric.CpuTemp => "CPU hőmérséklet",
-        DashMetric.GpuTemp => "GPU hőmérséklet",
-        DashMetric.Fan => "Ventilátor (nem elérhető)",
-        DashMetric.Power => "CPU fogyasztás",
-        DashMetric.Disk => "Lemez telítettség (C:)",
-        DashMetric.NetDown => "Hálózat – letöltés",
-        DashMetric.NetUp => "Hálózat – feltöltés",
+        DashMetric.Cpu => "CPU load",
+        DashMetric.Ram => "RAM usage",
+        DashMetric.Gpu => "GPU load",
+        DashMetric.CpuTemp => "CPU temperature",
+        DashMetric.GpuTemp => "GPU temperature",
+        DashMetric.Fan => "Fan (not available)",
+        DashMetric.Power => "CPU power",
+        DashMetric.Disk => "Disk usage (C:)",
+        DashMetric.NetDown => "Network – download",
+        DashMetric.NetUp => "Network – upload",
         _ => m.ToString(),
     };
 
     public static string MenuName(TopItem t) => t switch
     {
-        TopItem.Clock => "Óra",
-        TopItem.ClockSeconds => "Óra másodpercekkel",
-        TopItem.Date => "Dátum",
-        TopItem.DateClock => "Dátum és óra",
+        TopItem.Clock => "Clock",
+        TopItem.ClockSeconds => "Clock with seconds",
+        TopItem.Date => "Date",
+        TopItem.DateClock => "Date and clock",
         _ => ToMetric(t) is { } m ? MenuName(m) : t.ToString(),
     };
 

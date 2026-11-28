@@ -47,7 +47,7 @@ static partial class Program
                 case "--no-ledbar": ledBar = false; break;
                 case "--wait-instance": waitInstance = true; break;
                 default:
-                    MessageBox.Show($"Ismeretlen kapcsoló: {args[i]}", "PixelDash", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show($"Unknown option: {args[i]}", "PixelDash", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     return 1;
             }
         }
@@ -68,7 +68,7 @@ static partial class Program
                 fb = Renderer.Render(metrics, settings.Top, settings.Rows);
             }
             fb.SavePreviewPng("preview.png");
-            Console.WriteLine("preview.png elkészült");
+            Console.WriteLine("preview.png written");
             return 0;
         }
 
@@ -80,12 +80,12 @@ static partial class Program
         catch (AbandonedMutexException) { first = true; }
         if (!first)
         {
-            MessageBox.Show("A PixelDash már fut (lásd a tálca értesítési területét).", "PixelDash",
+            MessageBox.Show("PixelDash is already running (see the notification area of the taskbar).", "PixelDash",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
             return 0;
         }
 
-        Log.Write($"Indulás: {Environment.ProcessPath} {string.Join(" ", args)} (rendszergazda: {SteamLedBar.IsAdmin})");
+        Log.Write($"Starting: {Environment.ProcessPath} {string.Join(" ", args)} (administrator: {SteamLedBar.IsAdmin})");
         ApplicationConfiguration.Initialize();
         SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
 
@@ -110,7 +110,7 @@ static partial class Program
         {
             bool pass = got == want;
             ok &= pass;
-            Console.WriteLine($"{(pass ? "OK  " : "HIBA")} {name}: 0x{got:X} (várt: 0x{want:X})");
+            Console.WriteLine($"{(pass ? "OK  " : "FAIL")} {name}: 0x{got:X} (expected: 0x{want:X})");
         }
 
         Expect("CRC-16/KERMIT", DyPanel.Crc16Kermit(check), 0x2189);
@@ -120,7 +120,7 @@ static partial class Program
         var parsed = DyPanel.ParseFrame(frame);
         bool roundTrip = parsed is { Transport: 0x01, Cmd: 0x02 } p && p.Payload is [0x80];
         ok &= roundTrip;
-        Console.WriteLine($"{(roundTrip ? "OK  " : "HIBA")} keret oda-vissza: {Convert.ToHexString(frame)}");
+        Console.WriteLine($"{(roundTrip ? "OK  " : "FAIL")} frame round-trip: {Convert.ToHexString(frame)}");
         return ok;
     }
 }

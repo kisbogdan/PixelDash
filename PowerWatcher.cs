@@ -36,7 +36,7 @@ public sealed unsafe partial class PowerWatcher : IDisposable
         uint r1 = PowerRegisterSuspendResumeNotification(DEVICE_NOTIFY_CALLBACK, _params, out _suspendHandle);
         var guid = GUID_CONSOLE_DISPLAY_STATE;
         uint r2 = PowerSettingRegisterNotification(ref guid, DEVICE_NOTIFY_CALLBACK, _params, out _displayHandle);
-        Log.Write($"PowerWatcher: suspend/resume regisztráció={r1}, kijelző-állapot regisztráció={r2}");
+        Log.Write($"PowerWatcher: suspend/resume registration={r1}, display state registration={r2}");
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
@@ -53,23 +53,23 @@ public sealed unsafe partial class PowerWatcher : IDisposable
                     if (s->PowerSetting == GUID_CONSOLE_DISPLAY_STATE)
                     {
                         uint state = s->Data; // 0 = ki, 1 = be, 2 = elsötétítve (azt bekapcsoltnak vesszük)
-                        Log.Write($"Kijelző állapot: {state}");
+                        Log.Write($"Display state: {state}");
                         w.Raise(state != 0);
                     }
                     break;
                 case PBT_APMSUSPEND:
-                    Log.Write("Alvás (PBT_APMSUSPEND)");
+                    Log.Write("Sleep (PBT_APMSUSPEND)");
                     w.Raise(false);
                     break;
                 case PBT_APMRESUMESUSPEND or PBT_APMRESUMEAUTOMATIC:
-                    Log.Write($"Ébredés (0x{type:X})");
+                    Log.Write($"Resume (0x{type:X})");
                     w.Raise(true);
                     break;
             }
         }
         catch (Exception ex)
         {
-            Log.Write("PowerWatcher hiba: " + ex);
+            Log.Write("PowerWatcher error: " + ex);
         }
         return 0;
     }
@@ -77,7 +77,7 @@ public sealed unsafe partial class PowerWatcher : IDisposable
     void Raise(bool on)
     {
         DisplayChanged?.Invoke(on);
-        Log.Write(on ? "  -> ébresztés elküldve" : "  -> takarítás kész");
+        Log.Write(on ? "  -> wake-up sent" : "  -> cleanup done");
     }
 
     public void Dispose()

@@ -44,8 +44,8 @@ public sealed partial class DyPanel : IDisposable
     public static DyPanel Open(string? port = null)
     {
         port ??= FindPort() ?? throw new InvalidOperationException(
-            "Nem találom a panelt. Nézd meg az Eszközkezelőben (Portok – COM és LPT), " +
-            "kell-e CH340 driver, vagy add meg kézzel: --port COMx");
+            "Panel not found. Check Device Manager (Ports – COM & LPT) " +
+            "for a missing CH340 driver, or set it manually: --port COMx");
         return new DyPanel(port);
     }
 

@@ -174,7 +174,7 @@ public sealed partial class Metrics : IDisposable
             var lines = Flatten(_lhm.Hardware).SelectMany(h => h.Sensors
                 .Where(s => s.SensorType is SensorType.Temperature or SensorType.Fan or SensorType.Power)
                 .Select(s => $"  [{h.HardwareType}] {s.SensorType} '{s.Name}' = {s.Value}"));
-            Log.Write($"Szenzorok (rendszergazda: {SteamLedBar.IsAdmin}):{Environment.NewLine}{string.Join(Environment.NewLine, lines)}");
+            Log.Write($"Sensors (administrator: {SteamLedBar.IsAdmin}):{Environment.NewLine}{string.Join(Environment.NewLine, lines)}");
         }
         catch { }
     }

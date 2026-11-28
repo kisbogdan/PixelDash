@@ -24,7 +24,7 @@ public sealed class Worker : IDisposable
     volatile bool _brightnessDirty = true;
     volatile bool _sleepRequested;
     readonly ManualResetEventSlim _asleep = new(false);
-    string _status = "Indulás…";
+    string _status = "Starting…";
 
     /// <summary>A háttérszálról hívódik.</summary>
     public event Action<string>? StatusChanged;
@@ -149,15 +149,15 @@ public sealed class Worker : IDisposable
                         Blank(panel);
                         panel.Dispose();
                         panel = null;
-                        Log.Write("Panel törölve és kikapcsolva (alvás)");
+                        Log.Write("Panel cleared and powered off (sleep)");
                     }
-                    SetStatus("Alvó mód – panel kikapcsolva");
+                    SetStatus("Sleeping – panel off");
                     _asleep.Set();
                     WaitHandle.WaitAny([_wake, ct.WaitHandle]);
                     if (!_sleepRequested)
                     {
                         // ébredés: a panelt újranyitjuk (az USB is újraindulhatott), és mindent újrarajzolunk
-                        Log.Write("Panel: ébredés, újranyitás");
+                        Log.Write("Panel: resume, reopening");
                         retryAt = 0;
                         last = [];
                         nextDash = 0;
@@ -239,7 +239,7 @@ public sealed class Worker : IDisposable
                                                    or InvalidOperationException or TimeoutException)
                     {
                         // kihúzták / alvó mód / másik program fogja a portot -> később újra próbáljuk
-                        SetStatus("Nincs panel – " + ex.Message);
+                        SetStatus("No panel – " + ex.Message);
                         panel?.Dispose();
                         panel = null;
                         retryAt = now + 3000;

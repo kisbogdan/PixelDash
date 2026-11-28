@@ -21,13 +21,13 @@ public sealed class TrayApp : ApplicationContext
         _worker = worker;
         _leds = leds;
         _settings = settings;
-        _ui = SynchronizationContext.Current ?? throw new InvalidOperationException("Nincs UI szinkronizációs kontextus");
+        _ui = SynchronizationContext.Current ?? throw new InvalidOperationException("No UI synchronization context");
 
         _status = new ToolStripMenuItem(worker.Status) { Enabled = false };
         _dashboard = new ToolStripMenuItem("Dashboard", null, (_, _) => SetMode(Mode.Dashboard));
         _snake = new ToolStripMenuItem("Snake", null, (_, _) => SetMode(Mode.Snake));
-        _preview = new ToolStripMenuItem("Előnézet ablak", null, (_, _) => ShowPreview());
-        _brightness = new ToolStripMenuItem("Fényerő");
+        _preview = new ToolStripMenuItem("Preview window", null, (_, _) => ShowPreview());
+        _brightness = new ToolStripMenuItem("Brightness");
         foreach (int level in BrightnessLevels)
         {
             var item = new ToolStripMenuItem($"{Math.Round(level / 2.55)}%", null, (_, _) => { _worker.Brightness = level; _settings.Brightness = level; _settings.Save(); })
@@ -36,24 +36,24 @@ public sealed class TrayApp : ApplicationContext
         }
 
         _ledStatus = new ToolStripMenuItem(leds.Status) { Enabled = false };
-        _ledMenu = new ToolStripMenuItem("LED sáv");
+        _ledMenu = new ToolStripMenuItem("LED bar");
         foreach (var (effect, text) in new[]
         {
-            (LedEffect.Thermal, "GPU hőfok"),
-            (LedEffect.Rainbow, "Szivárvány"),
-            (LedEffect.Scanner, "Pásztázó (hőfok színével)"),
-            (LedEffect.Off, "Kikapcsolva"),
+            (LedEffect.Thermal, "GPU temperature"),
+            (LedEffect.Rainbow, "Rainbow"),
+            (LedEffect.Scanner, "Scanner (temperature color)"),
+            (LedEffect.Off, "Off"),
         })
             _ledMenu.DropDownItems.Add(new ToolStripMenuItem(text, null, (_, _) => { _leds.Effect = effect; _settings.LedEffect = effect; _settings.Save(); }) { Tag = effect });
         var ledItems = new List<ToolStripItem> { new ToolStripSeparator(), _ledStatus, _ledMenu };
         if (SteamLedBar.IsSteamMachine() && !SteamLedBar.IsAdmin)
-            ledItems.Add(new ToolStripMenuItem("Újraindítás rendszergazdaként", null, (_, _) => RestartAsAdmin()));
+            ledItems.Add(new ToolStripMenuItem("Restart as administrator", null, (_, _) => RestartAsAdmin()));
 
-        _autostart = new ToolStripMenuItem("Indítás a Windows-zal", null, (_, _) => ToggleAutostart())
+        _autostart = new ToolStripMenuItem("Start with Windows", null, (_, _) => ToggleAutostart())
         { Checked = Autostart.IsEnabled() };
 
         // a dashboard 4 sora, soronként választható érték
-        _rowsMenu = new ToolStripMenuItem("Kijelző sorai");
+        _rowsMenu = new ToolStripMenuItem("Display rows");
         var topItem = new ToolStripMenuItem { Tag = "top" };
         foreach (var t in Enum.GetValues<TopItem>())
         {
@@ -74,7 +74,7 @@ public sealed class TrayApp : ApplicationContext
             _rowsMenu.DropDownItems.Add(rowItem);
         }
         _rowsMenu.DropDownItems.Add(new ToolStripSeparator());
-        _rowsMenu.DropDownItems.Add(new ToolStripMenuItem("Alapértelmezett", null, (_, _) =>
+        _rowsMenu.DropDownItems.Add(new ToolStripMenuItem("Defaults", null, (_, _) =>
         {
             SetTop(TopItem.Clock);
             for (int i = 0; i < 4; i++) SetRow(i, DashMetrics.Default[i]);
@@ -92,7 +92,7 @@ public sealed class TrayApp : ApplicationContext
             .. ledItems,
             new ToolStripSeparator(),
             _autostart,
-            new ToolStripMenuItem("Kilépés", null, (_, _) => ExitThread()),
+            new ToolStripMenuItem("Exit", null, (_, _) => ExitThread()),
         ]);
         menu.Opening += (_, _) => RefreshMenu();
 
@@ -158,14 +158,14 @@ public sealed class TrayApp : ApplicationContext
         var rows = _worker.Rows;
         foreach (var topMenu in _rowsMenu.DropDownItems.OfType<ToolStripMenuItem>().Where(i => "top".Equals(i.Tag)))
         {
-            topMenu.Text = $"Felső sor: {DashMetrics.MenuName(_worker.Top)}";
+            topMenu.Text = $"Top row: {DashMetrics.MenuName(_worker.Top)}";
             foreach (var item in topMenu.DropDownItems.OfType<ToolStripMenuItem>())
                 item.Checked = (TopItem)item.Tag! == _worker.Top;
         }
         foreach (var rowItem in _rowsMenu.DropDownItems.OfType<ToolStripMenuItem>().Where(i => i.Tag is int))
         {
             int r = (int)rowItem.Tag!;
-            rowItem.Text = $"{r + 1}. sor: {DashMetrics.MenuName(rows[r])}";
+            rowItem.Text = $"Row {r + 1}: {DashMetrics.MenuName(rows[r])}";
             foreach (ToolStripMenuItem item in rowItem.DropDownItems)
                 item.Checked = (DashMetric)item.Tag! == rows[r];
         }
@@ -239,8 +239,8 @@ public sealed class TrayApp : ApplicationContext
         bool ok = want ? Autostart.Enable(Program.Args) : Autostart.Disable();
         _autostart.Checked = Autostart.IsEnabled();
         if (!ok)
-            MessageBox.Show(want ? "Nem sikerült beállítani az automatikus indítást."
-                                 : "Nem sikerült kikapcsolni az automatikus indítást.",
+            MessageBox.Show(want ? "Could not enable starting with Windows."
+                                 : "Could not disable starting with Windows.",
                 "PixelDash", MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
@@ -330,8 +330,8 @@ public sealed class PreviewForm : Form
     }
 
     public void SetMode(Mode mode) => _help.Text = mode == Mode.Snake
-        ? "Nyilak/WASD: irány · P: szünet · Space: új játék · Esc: vissza a dashboardra"
-        : "Dashboard előnézet";
+        ? "Arrows/WASD: steer · P: pause · Space: new game · Esc: back to dashboard"
+        : "Dashboard preview";
 
     public void SetFrame(Bitmap bmp)
     {

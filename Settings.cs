@@ -37,7 +37,7 @@ public sealed class Settings
         }
         catch (Exception ex)
         {
-            Log.Write("Beállítások betöltése sikertelen, alapértelmezettek: " + ex.Message);
+            Log.Write("Failed to load settings, using defaults: " + ex.Message);
         }
         return new();
     }
@@ -51,7 +51,7 @@ public sealed class Settings
         }
         catch (Exception ex)
         {
-            Log.Write("Beállítások mentése sikertelen: " + ex.Message);
+            Log.Write("Failed to save settings: " + ex.Message);
         }
     }
 }

@@ -45,7 +45,7 @@ public static class Autostart
             <?xml version="1.0" encoding="UTF-16"?>
             <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
               <RegistrationInfo>
-                <Description>PixelDash: Pixel Matrix panel és Steam Machine LED-sáv</Description>
+                <Description>PixelDash: Pixel Matrix panel and Steam Machine LED bar</Description>
               </RegistrationInfo>
               <Triggers>
                 <LogonTrigger>
