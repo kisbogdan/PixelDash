@@ -19,6 +19,9 @@ public sealed partial class DyPanel : IDisposable
     const int TimeoutMs = 1000;
     public const int DefaultInterPacketMs = 12;
     const int PacketRetries = 3;
+    const int BrightnessSettleMs = 20;
+    /// <summary>A panel fényereje 0–100; e fölött már nem lesz világosabb.</summary>
+    public const int MaxBrightness = 100;
 
     const byte TCtrl = 0x01, TData = 0x02;
     const byte CPower = 0x01, CBrightness = 0x02, CAnimation = 0x21;
@@ -89,7 +92,16 @@ public sealed partial class DyPanel : IDisposable
 
     public bool Power(bool on) => Ok(Exchange(TCtrl, CPower, [(byte)(on ? 1 : 0)]));
 
-    public bool Brightness(int level) => Ok(Exchange(TCtrl, CBrightness, [(byte)Math.Clamp(level, 0, 255)]));
+    /// <summary>
+    /// A panel erre a parancsra (mérve) soha nem válaszol, ezért nem várunk nyugtára: az Exchange itt
+    /// 3 × 1 mp-re megakasztaná a képet. A rövid szünet után a következő parancs már külön érkezik.
+    /// </summary>
+    public void Brightness(int level)
+    {
+        var frame = BuildFrame(TCtrl, CBrightness, [(byte)Math.Clamp(level, 0, MaxBrightness)]);
+        _sp.Write(frame, 0, frame.Length);
+        Thread.Sleep(BrightnessSettleMs);
+    }
 
     public bool Animation(int id) => Ok(Exchange(TCtrl, CAnimation, [(byte)id]));
 

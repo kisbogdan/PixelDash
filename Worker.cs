@@ -43,7 +43,7 @@ public sealed class Worker : IDisposable
         _top = (int)top;
         _port = port;
         _intervalMs = (int)(intervalSec * 1000);
-        _brightness = brightness;
+        _brightness = Math.Clamp(brightness, 0, DyPanel.MaxBrightness); // régi beállításban 255-ig mehetett
         _useGpu = useGpu;
         _mode = mode;
         _thread = new Thread(Run) { IsBackground = true, Name = "PixelDash worker" };
@@ -62,7 +62,7 @@ public sealed class Worker : IDisposable
     public int Brightness
     {
         get => _brightness;
-        set { _brightness = Math.Clamp(value, 0, 255); _brightnessDirty = true; _wake.Set(); }
+        set { _brightness = Math.Clamp(value, 0, DyPanel.MaxBrightness); _brightnessDirty = true; _wake.Set(); }
     }
 
     /// <summary>A dashboard 4 sora (azonnal újrarajzol).</summary>

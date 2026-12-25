@@ -3,7 +3,7 @@
 /// <summary>Tray ikon + popup menü; a munkát a <see cref="Worker"/> végzi a háttérben.</summary>
 public sealed class TrayApp : ApplicationContext
 {
-    static readonly int[] BrightnessLevels = [10, 30, 60, 100, 160, 255];
+    static readonly int[] BrightnessLevels = [5, 10, 20, 30, 45, 60, 80, 100];
 
     readonly Worker _worker;
     readonly LedBarWorker _leds;
@@ -31,7 +31,7 @@ public sealed class TrayApp : ApplicationContext
         _brightness = new ToolStripMenuItem("Brightness");
         foreach (int level in BrightnessLevels)
         {
-            var item = new ToolStripMenuItem($"{Math.Round(level / 2.55)}%", null, (_, _) => { _worker.Brightness = level; _settings.Brightness = level; _settings.Save(); })
+            var item = new ToolStripMenuItem($"{level}%", null, (_, _) => { _worker.Brightness = level; _settings.Brightness = level; _settings.Save(); })
             { Tag = level };
             _brightness.DropDownItems.Add(item);
         }

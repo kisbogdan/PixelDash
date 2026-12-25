@@ -59,7 +59,7 @@ The app shows up in the notification area of the taskbar. Everything is in the r
 | Option | Description |
 |---|---|
 | `--port COM5` | set the port manually (by default it is found by VID/PID) |
-| `--brightness <0-255>` | panel brightness (by default the saved value) |
+| `--brightness <0-100>` | panel brightness (by default the saved value) |
 | `--interval <sec>` | dashboard refresh interval (default 1) |
 | `--snakes` | start in Snake mode |
 | `--music` | start in Music mode |

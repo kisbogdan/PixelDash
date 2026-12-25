@@ -10,7 +10,7 @@
 //   PixelDash.exe --fpstest            a panel valós képfrissítésének mérése (kb. 30 mp)
 //   PixelDash.exe --musictest          médiaadatok és hangszintek kiírása (konzolra és a naplóba)
 //
-// Kapcsolók: --interval <mp> (1)  --brightness <0-255> (alapból a mentett)  --no-gpu
+// Kapcsolók: --interval <mp> (1)  --brightness <0-100> (alapból a mentett)  --no-gpu
 //            --no-ledbar  (Steam Machine LED-sáv kikapcsolva indul)
 //
 // Steam Machine LED-sáv: PawnIO driver kell (pawnio.eu) + rendszergazdai futtatás, és a
