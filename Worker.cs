@@ -3,7 +3,7 @@ using System.Diagnostics;
 
 namespace PixelDash;
 
-public enum Mode { Dashboard, Snake }
+public enum Mode { Dashboard, Snake, Music }
 
 /// <summary>
 /// Háttérszál: ez birtokolja a panel-kapcsolatot és a méréseket, ez rajzol és küld.
@@ -14,6 +14,7 @@ public sealed class Worker : IDisposable
     readonly string? _port;
     readonly int _intervalMs;
     readonly bool _useGpu;
+    readonly AudioMonitor _audio;
     readonly Thread _thread;
     readonly CancellationTokenSource _cts = new();
     readonly AutoResetEvent _wake = new(false);
@@ -35,8 +36,9 @@ public sealed class Worker : IDisposable
     volatile int _top;
     volatile bool _rowsChanged;
 
-    public Worker(string? port, double intervalSec, int brightness, bool useGpu, Mode mode, TopItem top, DashMetric[] rows)
+    public Worker(string? port, double intervalSec, int brightness, bool useGpu, Mode mode, TopItem top, DashMetric[] rows, AudioMonitor audio)
     {
+        _audio = audio;
         _rows = rows;
         _top = (int)top;
         _port = port;
@@ -137,6 +139,20 @@ public sealed class Worker : IDisposable
         long nextDash = 0;
         bool forceRedraw = false;
 
+        MusicView? music = null;
+        MediaWatcher? media = null;
+        TimerResolution? timer = null;
+        long nextMusic = 0;
+
+        void ReleaseMusic()
+        {
+            _audio.Use(AudioUser.Panel, false);
+            media?.Dispose();
+            media = null;
+            timer?.Dispose();
+            timer = null;
+        }
+
         try
         {
             while (!ct.IsCancellationRequested)
@@ -144,6 +160,7 @@ public sealed class Worker : IDisposable
                 // ---- alvás: panel le, és várunk az ébredésig
                 if (_sleepRequested)
                 {
+                    ReleaseMusic();
                     if (panel is not null)
                     {
                         Blank(panel);
@@ -175,6 +192,8 @@ public sealed class Worker : IDisposable
                 {
                     current = mode;
                     snake = mode == Mode.Snake ? new SnakeGame() : null;
+                    music = mode == Mode.Music ? new MusicView() : null;
+                    if (music is null) ReleaseMusic();
                     _keys.Clear();
                     nextDash = Math.Max(nextDash, now);
                 }
@@ -186,6 +205,18 @@ public sealed class Worker : IDisposable
                     while (_keys.TryDequeue(out var k)) changed |= snake.HandleKey(k, now);
                     changed |= snake.Update(now);
                     if (changed) fb = snake.Render();
+                }
+                else if (music is not null)
+                {
+                    _keys.Clear();
+                    _audio.Use(AudioUser.Panel, true);
+                    media ??= new MediaWatcher();
+                    timer ??= new TimerResolution();
+                    if (now >= nextMusic)
+                    {
+                        fb = music.Render(media.Current, _audio.Levels, now);
+                        nextMusic = Math.Max(nextMusic + MusicView.FrameMs, now);
+                    }
                 }
                 else
                 {
@@ -231,7 +262,9 @@ public sealed class Worker : IDisposable
                         }
                         if (fb is not null)
                         {
-                            var gif = fb.ToGif();
+                            var gif = music is not null ? fb.ToGifFast() : fb.ToGif();
+                            // zene módban várakozás nélkül küldünk (--fpstest: így is hibátlan), különben nem lenne meg a 30 fps
+                            panel.InterPacketMs = music is not null ? 0 : DyPanel.DefaultInterPacketMs;
                             if (!gif.AsSpan().SequenceEqual(last) && panel.SendGif(gif)) last = gif;
                         }
                     }
@@ -246,12 +279,15 @@ public sealed class Worker : IDisposable
                     }
                 }
 
-                int wait = snake is not null ? 5 : (int)Math.Clamp(nextDash - sw.ElapsedMilliseconds, 1, 1000);
+                int wait = snake is not null ? 5
+                    : music is not null ? (int)Math.Clamp(nextMusic - sw.ElapsedMilliseconds, 1, MusicView.FrameMs)
+                    : (int)Math.Clamp(nextDash - sw.ElapsedMilliseconds, 1, 1000);
                 WaitHandle.WaitAny([_wake, ct.WaitHandle], wait);
             }
         }
         finally
         {
+            ReleaseMusic();
             // kilépéskor töröljük a panelt és kikapcsoljuk
             if (panel is not null) Blank(panel);
             panel?.Dispose();

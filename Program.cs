@@ -4,8 +4,11 @@
 //   PixelDash.exe                      automatikus port-keresés
 //   PixelDash.exe --port COM5          kézi port
 //   PixelDash.exe --snakes             Snake módban indul
-//   PixelDash.exe --preview            panel nélkül: preview.png-be rajzol (--snakes-szel a játékot)
+//   PixelDash.exe --music              Zene módban indul
+//   PixelDash.exe --preview            panel nélkül: preview.png-be rajzol (--snakes / --music: azt a módot)
 //   PixelDash.exe --selftest           CRC-k és keretezés ellenőrzése
+//   PixelDash.exe --fpstest            a panel valós képfrissítésének mérése (kb. 30 mp)
+//   PixelDash.exe --musictest          médiaadatok és hangszintek kiírása (konzolra és a naplóba)
 //
 // Kapcsolók: --interval <mp> (1)  --brightness <0-255> (alapból a mentett)  --no-gpu
 //            --no-ledbar  (Steam Machine LED-sáv kikapcsolva indul)
@@ -30,7 +33,7 @@ static partial class Program
         string? port = null;
         double interval = 1.0;
         int? brightness = null; // ha nincs megadva, a mentett beállítás
-        bool preview = false, selftest = false, useGpu = true, snakes = false, ledBar = true, waitInstance = false;
+        bool preview = false, selftest = false, fpstest = false, musictest = false, useGpu = true, snakes = false, music = false, ledBar = true, waitInstance = false;
         var settings = Settings.Load();
 
         for (int i = 0; i < args.Length; i++)
@@ -42,6 +45,9 @@ static partial class Program
                 case "--brightness": brightness = int.Parse(args[++i]); break;
                 case "--preview": preview = true; break;
                 case "--selftest": selftest = true; break;
+                case "--fpstest": fpstest = true; break;
+                case "--musictest": musictest = true; break;
+                case "--music": music = true; break;
                 case "--no-gpu": useGpu = false; break;
                 case "--snakes": snakes = true; break;
                 case "--no-ledbar": ledBar = false; break;
@@ -53,14 +59,18 @@ static partial class Program
         }
 
         // parancssori módok: a WinExe-nek nincs saját konzolja, a hívóéhoz csatlakozunk
-        if (selftest || preview)
+        if (selftest || preview || fpstest || musictest)
         {
             AttachConsole(-1);
             Console.WriteLine();
             if (selftest) return SelfTest() ? 0 : 1;
+            if (fpstest) return RunFpsTest(port, brightness ?? settings.Brightness);
+
+            if (musictest) return MusicTest.Run() ? 0 : 1;
 
             FrameBuffer fb;
-            if (snakes) fb = new SnakeGame().Render();
+            if (music) fb = MusicTest.RenderLive();
+            else if (snakes) fb = new SnakeGame().Render();
             else
             {
                 using var metrics = new Metrics(useGpu);
@@ -89,12 +99,38 @@ static partial class Program
         ApplicationConfiguration.Initialize();
         SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
 
+        using var audio = new AudioMonitor();
         var worker = new Worker(port, interval, brightness ?? settings.Brightness, useGpu,
-            snakes ? Mode.Snake : Mode.Dashboard, settings.Top, settings.Rows);
-        var leds = new LedBarWorker(ledBar ? settings.LedEffect : LedEffect.Off);
+            snakes ? Mode.Snake : music ? Mode.Music : Mode.Dashboard, settings.Top, settings.Rows, audio);
+        var leds = new LedBarWorker(ledBar ? settings.LedEffect : LedEffect.Off, audio);
         Application.Run(new TrayApp(worker, leds, settings));
         mutex.ReleaseMutex();
         return 0;
+    }
+
+    /// <summary>FPS mérés; csak akkor indul, ha nem fut másik példány, mert az fogja a soros portot.</summary>
+    static int RunFpsTest(string? port, int brightness)
+    {
+        Mutex? mutex = null;
+        bool first;
+        try
+        {
+            mutex = new Mutex(false, @"Local\PixelDash");
+            first = mutex.WaitOne(0);
+        }
+        catch (AbandonedMutexException) { first = true; }
+        catch (UnauthorizedAccessException) { first = false; } // a futó példány rendszergazdai
+
+        using (mutex)
+        {
+            if (!first)
+            {
+                Console.WriteLine("PixelDash is running. Exit it from the tray menu, then start the test again.");
+                return 1;
+            }
+            try { return FpsTest.Run(port, brightness) ? 0 : 1; }
+            finally { mutex!.ReleaseMutex(); }
+        }
     }
 
     [LibraryImport("kernel32.dll")]
@@ -121,6 +157,6 @@ static partial class Program
         bool roundTrip = parsed is { Transport: 0x01, Cmd: 0x02 } p && p.Payload is [0x80];
         ok &= roundTrip;
         Console.WriteLine($"{(roundTrip ? "OK  " : "FAIL")} frame round-trip: {Convert.ToHexString(frame)}");
-        return ok;
+        return ok & MusicTest.SelfTest();
     }
 }

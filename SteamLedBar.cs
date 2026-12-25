@@ -136,7 +136,7 @@ public sealed unsafe class SteamLedBar : IDisposable
     }
 }
 
-public enum LedEffect { Thermal, Rainbow, Scanner, Off }
+public enum LedEffect { Thermal, Rainbow, Scanner, Music, Off }
 
 /// <summary>
 /// Háttérszál a LED-sávhoz. Effektek:
@@ -144,6 +144,7 @@ public enum LedEffect { Thermal, Rainbow, Scanner, Off }
 /// <item>Thermal: GPU hőfok (OpenRGB „thermal” profil: színátmenet 30→90 °C, a sáv a hőfokkal arányosan telik)</item>
 /// <item>Rainbow: mozgó szivárvány</item>
 /// <item>Scanner: oda-vissza pásztázó fény, a GPU hőfok színével</item>
+/// <item>Music: középről balra a bal, jobbra a jobb hangcsatorna szintje</item>
 /// </list>
 /// </summary>
 public sealed class LedBarWorker : IDisposable
@@ -159,11 +160,14 @@ public sealed class LedBarWorker : IDisposable
     ];
 
     const int AnimFrameMs = 40; // ~25 fps az animált effekteknél
+    const int MusicFrameMs = 25;
 
     readonly Thread _thread;
     readonly CancellationTokenSource _cts = new();
     readonly AutoResetEvent _wake = new(false);
+    readonly AudioMonitor _audio;
     volatile LedEffect _effect;
+    volatile bool _followMusic;
     volatile bool _sleepRequested;
     readonly ManualResetEventSlim _asleep = new(false);
     string _status = "LED bar: starting…";
@@ -171,18 +175,26 @@ public sealed class LedBarWorker : IDisposable
     public event Action<string>? StatusChanged;
     public string Status => _status;
 
-    public LedBarWorker(LedEffect effect)
+    public LedBarWorker(LedEffect effect, AudioMonitor audio)
     {
+        _audio = audio;
         _effect = effect;
         _thread = new Thread(Run) { IsBackground = true, Name = "PixelDash LED bar" };
     }
 
     public void Start() => _thread.Start();
 
+    /// <summary>A sávon látható effekt; zene módban a Music, amíg a felhasználó mást nem választ.</summary>
     public LedEffect Effect
     {
-        get => _effect;
-        set { _effect = value; _wake.Set(); }
+        get => _followMusic && _effect != LedEffect.Off ? LedEffect.Music : _effect;
+        set { _effect = value; _followMusic = false; _wake.Set(); }
+    }
+
+    /// <summary>A panel zene módban van: a sáv is a zenét mutatja (kivéve, ha ki van kapcsolva), utána visszaáll.</summary>
+    public bool FollowMusic
+    {
+        set { _followMusic = value; _wake.Set(); }
     }
 
     /// <summary>Alvás / kikapcsolt kijelző: lekapcsolja a sávot, és megvárja (legfeljebb 2,5 mp).</summary>
@@ -224,6 +236,18 @@ public sealed class LedBarWorker : IDisposable
         long nextTemp = 0, nextOpenRgbCheck = 0;
         double? temp = null;
         var colors = new (byte R, byte G, byte B)[SteamLedBar.LedCount];
+        TimerResolution? timer = null;
+
+        void UseAudio(bool on)
+        {
+            _audio.Use(AudioUser.Leds, on);
+            if (on) timer ??= new TimerResolution();
+            else
+            {
+                timer?.Dispose();
+                timer = null;
+            }
+        }
 
         try
         {
@@ -231,6 +255,7 @@ public sealed class LedBarWorker : IDisposable
             {
                 if (_sleepRequested)
                 {
+                    UseAudio(false);
                     try { if (bar is not null && shownOn) bar.SetEnabled(false); } catch { }
                     shownOn = false; // ébredéskor újra bekapcsoljuk és minden LED-et újraküldünk
                     SetStatus("LED bar: sleeping");
@@ -243,7 +268,8 @@ public sealed class LedBarWorker : IDisposable
                 long now = sw.ElapsedMilliseconds;
                 try
                 {
-                    var effect = _effect;
+                    var effect = Effect;
+                    if (effect != LedEffect.Music) UseAudio(false);
 
                     if (now >= nextOpenRgbCheck)
                     {
@@ -262,6 +288,7 @@ public sealed class LedBarWorker : IDisposable
                         // ne vesszünk össze vele a sávon
                         SetStatus("LED bar: controlled by OpenRGB (running)");
                         shownOn = false;
+                        UseAudio(false);
                         wait = 5000;
                     }
                     else
@@ -278,7 +305,7 @@ public sealed class LedBarWorker : IDisposable
                             shownOn = true;
                         }
 
-                        if (effect != LedEffect.Rainbow && now >= nextTemp)
+                        if (effect is LedEffect.Thermal or LedEffect.Scanner && now >= nextTemp)
                         {
                             metrics ??= new Metrics(useGpu: true);
                             temp = metrics.GpuTemp();
@@ -303,6 +330,13 @@ public sealed class LedBarWorker : IDisposable
                                 SetStatus($"LED bar: scanner, {tempText}");
                                 wait = AnimFrameMs;
                                 break;
+                            case LedEffect.Music:
+                                UseAudio(true);
+                                var audio = _audio.Levels;
+                                Levels(colors, audio.Left, audio.Right);
+                                SetStatus(_audio.Error is { } error ? $"LED bar: music, no audio ({error})" : "LED bar: music");
+                                wait = MusicFrameMs;
+                                break;
                         }
                         bar.SetColors(colors);
                     }
@@ -310,6 +344,7 @@ public sealed class LedBarWorker : IDisposable
                 catch (Exception ex)
                 {
                     SetStatus("LED bar: " + ex.Message);
+                    UseAudio(false);
                     bar?.Dispose();
                     bar = null;
                     shownOn = false;
@@ -321,6 +356,7 @@ public sealed class LedBarWorker : IDisposable
         }
         finally
         {
+            UseAudio(false);
             // kilépéskor lekapcsoljuk a sávot
             try { if (bar is not null && shownOn) bar.SetEnabled(false); } catch { }
             bar?.Dispose();
@@ -356,6 +392,23 @@ public sealed class LedBarWorker : IDisposable
         {
             double k = Math.Max(0, 1 - Math.Abs(i - pos) / Width);
             k *= k;
+            leds[i] = ((byte)(c.R * k), (byte)(c.G * k), (byte)(c.B * k));
+        }
+    }
+
+    /// <summary>Középről kifelé: a kisebb indexek felé a bal, a nagyobbak felé a jobb csatorna (0..1), zöld-sárga-piros skálán.</summary>
+    internal static void Levels(Span<(byte R, byte G, byte B)> leds, double left, double right)
+    {
+        int mid = leds.Length / 2;
+        for (int i = 0; i < leds.Length; i++)
+        {
+            int d = Math.Abs(i - mid);
+            double v = i < mid ? left : i > mid ? right : Math.Max(left, right);
+            // a középső LED után mid darab jut a skálára; a részben elért LED halványabb
+            double k = Math.Clamp(v * (mid + 1) - d, 0, 1);
+            k *= k;
+            (byte R, byte G, byte B) c = d <= mid / 2 ? ((byte)0, (byte)255, (byte)0)
+                : d <= mid * 3 / 4 ? ((byte)255, (byte)200, (byte)0) : ((byte)255, (byte)0, (byte)0);
             leds[i] = ((byte)(c.R * k), (byte)(c.G * k), (byte)(c.B * k));
         }
     }

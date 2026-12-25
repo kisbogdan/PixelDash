@@ -2,7 +2,11 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- a verziószám a Windows médiakezelőjének (WinRT) eléréséhez kell -->
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <!-- a kimeneti mappa marad a régi: a Start with Windows feladat az exe teljes útvonalát tárolja -->
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>bin\$(Configuration)\net10.0-windows\</OutputPath>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

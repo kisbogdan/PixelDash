@@ -17,7 +17,7 @@ public sealed partial class DyPanel : IDisposable
     const int Baud = 1_000_000;
     const int ChunkSize = 498;
     const int TimeoutMs = 1000;
-    const int InterPacketMs = 12;
+    public const int DefaultInterPacketMs = 12;
     const int PacketRetries = 3;
 
     const byte TCtrl = 0x01, TData = 0x02;
@@ -26,6 +26,12 @@ public sealed partial class DyPanel : IDisposable
 
     readonly SerialPort _sp;
     public string PortName => _sp.PortName;
+
+    /// <summary>Várakozás a GIF-darabok között (az FPS teszt ezt változtatja).</summary>
+    public int InterPacketMs { get; set; } = DefaultInterPacketMs;
+
+    /// <summary>Hányszor kellett csomagot újraküldeni (hiányzó vagy hibás válasz miatt).</summary>
+    public int Retries { get; private set; }
 
     DyPanel(string port)
     {
@@ -105,7 +111,7 @@ public sealed partial class DyPanel : IDisposable
                 BinaryPrimitives.WriteUInt16BigEndian(chunk, seq);
                 gif.AsSpan(off, len).CopyTo(chunk.AsSpan(2));
                 if (!Ok(Exchange(TData, CGifChunk, chunk))) return false;
-                Thread.Sleep(InterPacketMs);
+                if (InterPacketMs > 0) Thread.Sleep(InterPacketMs);
             }
         }
         return Ok(Exchange(TCtrl, CGifEnd, [0x01]));
@@ -120,6 +126,7 @@ public sealed partial class DyPanel : IDisposable
         var frame = BuildFrame(transport, cmd, payload);
         for (int i = 0; i < PacketRetries; i++)
         {
+            if (i > 0) Retries++;
             _sp.DiscardInBuffer();
             _sp.Write(frame, 0, frame.Length);
 

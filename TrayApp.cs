@@ -11,7 +11,7 @@ public sealed class TrayApp : ApplicationContext
     readonly ToolStripMenuItem _rowsMenu;
     readonly SynchronizationContext _ui;
     readonly NotifyIcon _tray;
-    readonly ToolStripMenuItem _status, _dashboard, _snake, _brightness, _preview, _ledStatus, _ledMenu, _autostart;
+    readonly ToolStripMenuItem _status, _dashboard, _snake, _music, _brightness, _preview, _ledStatus, _ledMenu, _autostart;
     readonly Icon _icon;
     readonly PowerWatcher _power;
     PreviewForm? _form;
@@ -26,6 +26,7 @@ public sealed class TrayApp : ApplicationContext
         _status = new ToolStripMenuItem(worker.Status) { Enabled = false };
         _dashboard = new ToolStripMenuItem("Dashboard", null, (_, _) => SetMode(Mode.Dashboard));
         _snake = new ToolStripMenuItem("Snake", null, (_, _) => SetMode(Mode.Snake));
+        _music = new ToolStripMenuItem("Music", null, (_, _) => SetMode(Mode.Music));
         _preview = new ToolStripMenuItem("Preview window", null, (_, _) => ShowPreview());
         _brightness = new ToolStripMenuItem("Brightness");
         foreach (int level in BrightnessLevels)
@@ -42,6 +43,7 @@ public sealed class TrayApp : ApplicationContext
             (LedEffect.Thermal, "GPU temperature"),
             (LedEffect.Rainbow, "Rainbow"),
             (LedEffect.Scanner, "Scanner (temperature color)"),
+            (LedEffect.Music, "Music (left/right level)"),
             (LedEffect.Off, "Off"),
         })
             _ledMenu.DropDownItems.Add(new ToolStripMenuItem(text, null, (_, _) => { _leds.Effect = effect; _settings.LedEffect = effect; _settings.Save(); }) { Tag = effect });
@@ -85,7 +87,7 @@ public sealed class TrayApp : ApplicationContext
         [
             _status,
             new ToolStripSeparator(),
-            _dashboard, _snake,
+            _dashboard, _music, _snake,
             new ToolStripSeparator(),
             _rowsMenu,
             _brightness, _preview,
@@ -120,6 +122,7 @@ public sealed class TrayApp : ApplicationContext
         _worker.StatusChanged += s => _ui.Post(_ => OnStatus(s), null);
         _worker.FrameRendered += OnFrame;
         _leds.StatusChanged += s => _ui.Post(_ => _ledStatus.Text = s, null);
+        _leds.FollowMusic = _worker.Mode == Mode.Music;
         RefreshMenu();
         _worker.Start();
         _leds.Start();
@@ -130,6 +133,7 @@ public sealed class TrayApp : ApplicationContext
     void SetMode(Mode mode)
     {
         _worker.Mode = mode;
+        _leds.FollowMusic = mode == Mode.Music;
         RefreshMenu();
         if (mode == Mode.Snake) ShowPreview();
         _form?.SetMode(mode);
@@ -171,6 +175,7 @@ public sealed class TrayApp : ApplicationContext
         }
         _dashboard.Checked = _worker.Mode == Mode.Dashboard;
         _snake.Checked = _worker.Mode == Mode.Snake;
+        _music.Checked = _worker.Mode == Mode.Music;
         foreach (ToolStripMenuItem item in _ledMenu.DropDownItems)
             item.Checked = (LedEffect)item.Tag! == _leds.Effect;
         foreach (ToolStripMenuItem item in _brightness.DropDownItems)
@@ -329,9 +334,12 @@ public sealed class PreviewForm : Form
         SetMode(mode);
     }
 
-    public void SetMode(Mode mode) => _help.Text = mode == Mode.Snake
-        ? "Arrows/WASD: steer · P: pause · Space: new game · Esc: back to dashboard"
-        : "Dashboard preview";
+    public void SetMode(Mode mode) => _help.Text = mode switch
+    {
+        Mode.Snake => "Arrows/WASD: steer · P: pause · Space: new game · Esc: back to dashboard",
+        Mode.Music => "Music preview",
+        _ => "Dashboard preview",
+    };
 
     public void SetFrame(Bitmap bmp)
     {

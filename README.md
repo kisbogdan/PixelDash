@@ -6,6 +6,8 @@ A Windows tray app that turns the **JSAUX Pixel Matrix (PM0105)** 64×54 LED fac
   <img src="docs/dashboard.png" width="384" alt="Dashboard">
   &nbsp;
   <img src="docs/snake.png" width="384" alt="Snake">
+  &nbsp;
+  <img src="docs/music.png" width="384" alt="Music">
 </p>
 
 ## Features
@@ -17,11 +19,16 @@ A Windows tray app that turns the **JSAUX Pixel Matrix (PM0105)** 64×54 LED fac
   - CPU power
   - disk usage (C:)
   - network download and upload
+- **Music** mode on the panel:
+  - artist, title and album of the playing track, from the Windows media controls (long text scrolls)
+  - 16-band spectrum of whatever the default audio output plays (WASAPI loopback), about 30 fps
+  - the LED bar shows the left and right channel level while the mode is on, then goes back to the chosen effect
 - **Snake** game on the panel. You steer it from a preview window: arrows/WASD to steer, P to pause, Space for a new game, Esc to go back to the dashboard.
 - **Steam Machine LED bar** (17 LEDs) through the PawnIO driver:
   - GPU temperature (color gradient from 30 to 90 °C, the bar fills up with the temperature)
   - rainbow
   - a scanner light in the temperature color
+  - music: left channel level from the center to the left, right channel to the right
   - off
 - **Preview window** that shows live what is on the panel.
 - **Brightness** from the menu.
@@ -55,10 +62,13 @@ The app shows up in the notification area of the taskbar. Everything is in the r
 | `--brightness <0-255>` | panel brightness (by default the saved value) |
 | `--interval <sec>` | dashboard refresh interval (default 1) |
 | `--snakes` | start in Snake mode |
+| `--music` | start in Music mode |
 | `--no-gpu` | run without LibreHardwareMonitor (no GPU or temperature data) |
 | `--no-ledbar` | start with the LED bar off |
-| `--preview` | render to `preview.png` without a panel (with `--snakes`, the game) |
-| `--selftest` | check the CRCs and the framing |
+| `--preview` | render to `preview.png` without a panel (with `--snakes` or `--music`, that mode) |
+| `--selftest` | check the CRCs, the framing, the GIF encoder and the audio analysis |
+| `--fpstest` | measure the real frame rate of the panel (about 30 seconds; exit the tray app first) |
+| `--musictest` | print the media players, the current track and 3 seconds of audio levels |
 
 ### Files
 
@@ -73,7 +83,14 @@ The app shows up in the notification area of the taskbar. Everything is in the r
 | `Dashboard.cs` | frame buffer, 3×5 pixel font, dashboard rows and rendering |
 | `Metrics.cs` | system data (Win32 + LibreHardwareMonitor) |
 | `Snake.cs` | game logic |
+| `MusicView.cs` | Music mode layout, scrolling text |
+| `MediaWatcher.cs` | current track from the Windows media controls (GlobalSystemMediaTransportControls) |
+| `AudioMonitor.cs`, `SpectrumAnalyzer.cs` | WASAPI loopback capture; channel levels and spectrum (FFT) |
+| `GifWriter.cs` | fast lossless GIF encoder for the animated Music mode |
+| `TimerResolution.cs` | 1 ms Windows timer while something is animated |
+| `MusicTest.cs` | `--musictest` and the music part of `--selftest` |
 | `Worker.cs` | background thread: panel connection, rendering, reconnecting, sleep |
+| `FpsTest.cs` | panel frame rate measurement (`--fpstest`) |
 | `SteamLedBar.cs` | LED bar through PawnIO and the `LedsValve.bin` module, effects |
 | `TrayApp.cs` | tray icon, menu, preview window |
 | `PowerWatcher.cs` | watches display on/off and sleep/resume (power notification callbacks) |
@@ -84,7 +101,8 @@ The app shows up in the notification area of the taskbar. Everything is in the r
 
 - **Fan speed:** the Steam Machine system fan is handled by the EC. The ACPI `FANR` method reads it from I/O ports 0x7B0/0x7B1. No signed PawnIO module currently allows those ports, so fan speed cannot be shown.
 - **GPU power:** the Steam Machine GPU does not report power, so only CPU power is shown.
-- The panel is updated by uploading a GIF, which limits very fast animations.
+- The panel is updated by uploading a GIF, which limits animations to about 35-45 fps.
+- The panel font has Latin letters only; other scripts in a track title show up as `?`.
 
 ## Credits and licenses
 

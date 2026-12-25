@@ -40,6 +40,9 @@ public sealed class FrameBuffer
         Quantizer = new WuQuantizer(new QuantizerOptions { Dither = null, MaxColors = 64 }),
     };
 
+    /// <summary>Gyors kódolás az animált módokhoz (tized ezredmásodperces nagyságrend); veszteségmentes.</summary>
+    public byte[] ToGifFast() => GifWriter.TryEncode(_px, W, H) ?? ToGif();
+
     public byte[] ToGif()
     {
         using var img = ToImage();
@@ -101,18 +104,75 @@ public static class Font3x5
         ['-'] = ["000", "000", "111", "000", "000"], ['%'] = ["101", "001", "010", "100", "101"],
         ['/'] = ["001", "001", "010", "100", "100"], [' '] = ["00", "00", "00", "00", "00"],
         ['°'] = ["11", "11", "00", "00", "00"],
+        [','] = ["00", "00", "00", "01", "10"], ['\''] = ["1", "1", "0", "0", "0"],
+        ['&'] = ["0100", "1010", "0101", "1010", "0101"], ['"'] = ["101", "101", "000", "000", "000"],
+        ['!'] = ["1", "1", "1", "0", "1"], ['?'] = ["111", "001", "010", "000", "010"],
+        ['('] = ["01", "10", "10", "10", "01"], [')'] = ["10", "01", "01", "01", "10"],
+        ['['] = ["11", "10", "10", "10", "11"], [']'] = ["11", "01", "01", "01", "11"],
+        ['+'] = ["000", "010", "111", "010", "000"], ['='] = ["000", "111", "000", "111", "000"],
+        ['*'] = ["000", "101", "010", "101", "000"], ['#'] = ["101", "111", "101", "111", "101"],
+        ['_'] = ["000", "000", "000", "000", "111"], [';'] = ["00", "01", "00", "01", "10"],
     };
 
-    static string[] Glyph(char c) => Glyphs.TryGetValue(char.ToUpperInvariant(c), out var g) ? g : Glyphs[' '];
+    /// <summary>Ennyi pixel kell a betűk fölé az ékezeteknek (1 sor ékezet + 1 üres sor).</summary>
+    public const int AccentHeight = 2;
+
+    // Unicode kombináló jel -> a betű fölötti pixelsor; 3 pixelen az Ó / Ö / Ő így különböztethető meg
+    static readonly Dictionary<char, string> Accents = new()
+    {
+        ['\u0301'] = "001", ['\u0300'] = "100", ['\u0308'] = "101", ['\u030B'] = "011",
+        ['\u0302'] = "010", ['\u030C'] = "010", ['\u0306'] = "010", ['\u030A'] = "010", ['\u0307'] = "010",
+        ['\u0303'] = "110", ['\u0304'] = "111",
+    };
+
+    static readonly Dictionary<char, string> Replacements = new()
+    {
+        ['’'] = "'", ['‘'] = "'", ['`'] = "'", ['´'] = "'", ['“'] = "\"", ['”'] = "\"", ['„'] = "\"", ['«'] = "\"", ['»'] = "\"",
+        ['–'] = "-", ['—'] = "-", ['‐'] = "-", ['−'] = "-", ['~'] = "-", ['…'] = "...", ['·'] = "-", ['•'] = "-",
+        ['|'] = "/", ['\\'] = "/", ['×'] = "X", ['{'] = "(", ['}'] = ")", ['@'] = "A", ['$'] = "S",
+        ['ß'] = "SS", ['ẞ'] = "SS", ['Æ'] = "AE", ['Œ'] = "OE", ['Ø'] = "O", ['Ł'] = "L", ['Đ'] = "D", ['Ð'] = "D", ['Þ'] = "TH", ['ı'] = "I",
+    };
+
+    /// <summary>Tetszőleges (pl. médialejátszóból jövő) szöveg a fontban meglévő jelekre alakítva; ami nincs meg, abból ? lesz.</summary>
+    public static string Normalize(string s)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (char ch in s.Trim().Normalize(System.Text.NormalizationForm.FormC))
+        {
+            char c = char.ToUpperInvariant(ch);
+            if (char.IsWhiteSpace(c)) sb.Append(' ');
+            else if (Replacements.TryGetValue(c, out var r)) sb.Append(r);
+            else if (Glyphs.ContainsKey(Split(c).Base)) sb.Append(c);
+            else if (!char.IsControl(c) && !char.IsLowSurrogate(c)
+                     && char.GetUnicodeCategory(c) is not (UnicodeCategory.Format or UnicodeCategory.NonSpacingMark)) sb.Append('?');
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>Az ékezetes betű szétbontva alapbetűre és a fölé rajzolandó pixelsorra.</summary>
+    static (char Base, string? Accent) Split(char c)
+    {
+        c = char.ToUpperInvariant(c);
+        if (c < 128 || Glyphs.ContainsKey(c) || char.IsSurrogate(c)) return (c, null);
+        string d = c.ToString().Normalize(System.Text.NormalizationForm.FormD);
+        return (d[0], d.Length > 1 ? Accents.GetValueOrDefault(d[1]) : null);
+    }
+
+    static string[] Glyph(char c) => Glyphs.TryGetValue(c, out var g) ? g : Glyphs[' '];
 
     public static int Width(string s, int scale = 1) =>
-        s.Sum(c => (Glyph(c)[0].Length + 1) * scale) - scale;
+        s.Sum(c => (Glyph(Split(c).Base)[0].Length + 1) * scale) - scale;
 
+    /// <summary>Az y a betűk teteje; az ékezet e fölé kerül, <see cref="AccentHeight"/> pixellel.</summary>
     public static void Draw(FrameBuffer fb, int x, int y, string s, Rgb24 color, int scale = 1)
     {
         foreach (char c in s)
         {
-            var g = Glyph(c);
+            var (letter, accent) = Split(c);
+            var g = Glyph(letter);
+            for (int gx = 0; gx < accent?.Length; gx++)
+                if (accent[gx] == '1')
+                    fb.FillRect(x + gx * scale, y - AccentHeight * scale, scale, scale, color);
             for (int gy = 0; gy < g.Length; gy++)
                 for (int gx = 0; gx < g[gy].Length; gx++)
                     if (g[gy][gx] == '1')
@@ -173,7 +233,7 @@ public static class DashMetrics
     public readonly record struct Reading(string Label, string Text, double? Fill, Rgb24 Color);
 
     static readonly Rgb24 Neutral = new(70, 150, 255);
-    static readonly CultureInfo Inv = CultureInfo.InvariantCulture; // tizedespont, nem vessző (a fontban nincs vessző)
+    static readonly CultureInfo Inv = CultureInfo.InvariantCulture; // tizedespont, nem vessző
 
     static Rgb24 Level(double v, double warn, double crit) =>
         v < warn ? new Rgb24(40, 200, 80) : v < crit ? new Rgb24(240, 180, 0) : new Rgb24(240, 50, 40);
