@@ -18,10 +18,14 @@ public sealed class SpectrumAnalyzer
     const int LevelSamples = 1024;       // 21 ms a csatornaszintekhez
     const double MinHz = 40, MaxHz = 16000;
     const double TiltDbPerOctave = 3;    // a zene energiája felfelé kb. ennyivel csökken
-    const double BandRangeDb = 36, LevelRangeDb = 20;
+    const double BandRangeDb = 36;
+    // a zene hangereje többnyire csak pár dB-t mozog a csúcs alatt: ez a görbe a sáv közepére húzza le,
+    // így a végét csak a csúcsok érik el (1 = arányos az amplitúdóval, nagyobb = kevesebb LED ég átlagosan)
+    const double LevelCurve = 2.5, LevelRangeDb = 25;
     const double BandFloorDb = -50, LevelFloorDb = -45; // ennél halkabb hangot nem erősítünk fel
     const double RefFallDbPerSec = 2;    // ennyivel követi lefelé a halkuló zenét
     const double FallPerSec = 2.2;       // a sávok esése (teljes magasság/mp)
+    const double LevelFallPerSec = 3;    // a LED-sáv szintjeinek esése
 
     static readonly double[] Window = [.. Enumerable.Range(0, FftSize).Select(i => 0.5 - 0.5 * Math.Cos(2 * Math.PI * i / FftSize))];
     static readonly int[] Edges = [.. Enumerable.Range(0, BandCount + 1)
@@ -54,8 +58,8 @@ public sealed class SpectrumAnalyzer
         double dbL = Db(sumL / LevelSamples), dbR = Db(sumR / LevelSamples);
         // közös referencia, hogy a két csatorna aránya megmaradjon
         _levelRef = Math.Max(Math.Max(dbL, dbR), Math.Max(LevelFloorDb, _levelRef - RefFallDbPerSec * dt));
-        _levelL = Smooth(_levelL, 1 + (dbL - _levelRef) / LevelRangeDb, dt);
-        _levelR = Smooth(_levelR, 1 + (dbR - _levelRef) / LevelRangeDb, dt);
+        _levelL = Smooth(_levelL, LevelScale(dbL - _levelRef), dt, LevelFallPerSec);
+        _levelR = Smooth(_levelR, LevelScale(dbR - _levelRef), dt, LevelFallPerSec);
 
         for (int i = 0; i < FftSize; i++)
         {
@@ -81,15 +85,18 @@ public sealed class SpectrumAnalyzer
         var bands = new float[BandCount];
         for (int b = 0; b < BandCount; b++)
         {
-            _bands[b] = Smooth(_bands[b], 1 + (db[b] - _bandRef) / BandRangeDb, dt);
+            _bands[b] = Smooth(_bands[b], 1 + (db[b] - _bandRef) / BandRangeDb, dt, FallPerSec);
             bands[b] = (float)_bands[b];
         }
         return new(bands, (float)_levelL, (float)_levelR);
     }
 
     /// <summary>Felfelé azonnal, lefelé egyenletesen.</summary>
-    static double Smooth(double old, double now, double dt) =>
-        Math.Clamp(Math.Max(now, old - FallPerSec * dt), 0, 1);
+    static double Smooth(double old, double now, double dt, double fallPerSec) =>
+        Math.Clamp(Math.Max(now, old - fallPerSec * dt), 0, 1);
+
+    /// <summary>A referenciaszinthez mért dB-ből 0..1; a tartomány alatt pontosan 0.</summary>
+    static double LevelScale(double db) => db < -LevelRangeDb ? 0 : Math.Pow(10, db / 20 * LevelCurve);
 
     static double Db(double power) => 10 * Math.Log10(power + 1e-12);
 
