@@ -109,7 +109,7 @@ The app shows up in the notification area of the taskbar. Everything is in the r
 PixelDash is released under the [MIT License](LICENSE). The third-party parts below keep their own licenses.
 
 - Panel protocol description: `docs/protocols/usb-serial-connection.md` in the JSAUX-PIXEL project.
-- The LED bar control sequence is based on the `ValveSteamMachineController` in [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB).
+- The `ValveSteamMachineController` in [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) served as a reference for the LED bar command sequence. No OpenRGB code is included.
 - `LedsValve.bin`: from release 0.2.12 of [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules), unmodified. It is licensed under LGPL-2.1, see `LedsValve.COPYING.txt`; its source is `LedsValve.p` in that repository.
 - Packages used:
   - [SixLabors.ImageSharp](https://github.com/SixLabors/ImageSharp) 3.1 (GIF/PNG)
